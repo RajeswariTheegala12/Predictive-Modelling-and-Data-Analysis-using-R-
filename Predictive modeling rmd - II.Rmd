@@ -1,0 +1,365 @@
+---
+title: "GROUP 3 "
+output:
+  html_document:
+    df_print: paged
+---
+
+#Importing all the required libraries
+```{r}
+library("ISLR")
+library("caret")
+library("class")
+library("e1071")
+library("dplyr")
+library("tidyr")
+library("tidyverse")
+library("ggplot2")
+library("ggcorrplot")
+library("gmodels")
+library("MASS")
+library("broom")
+library("modelr")
+library("Hmisc")
+library("missForest")
+library("rpart")
+library("rattle")
+library("pROC")
+library("ROCR")
+library("cutpointr")
+library(randomForest)
+library(readxl)
+library(pander, warn.conflicts = FALSE)
+library(tidyr, warn.conflicts = FALSE)
+library(fastDummies, warn.conflicts = FALSE)
+library(lattice, warn.conflicts = FALSE)
+library(gmodels, warn.conflicts = FALSE)
+library(dplyr, warn.conflicts = FALSE)
+library(knitr, warn.conflicts = FALSE)
+library(class, warn.conflicts = FALSE) 
+library(ggplot2, warn.conflicts = FALSE)
+library(ggcorrplot, warn.conflicts = FALSE)
+library(corrplot, warn.conflicts = FALSE)
+library(e1071)
+library(reshape2, warn.conflicts = FALSE)
+library(factoextra, warn.conflicts = FALSE)
+library(rpart, warn.conflicts = FALSE)
+library(rpart.plot, warn.conflicts = FALSE)
+library(ggplot2)
+library(reshape2)
+```
+
+## Loading the dataset into the workspace
+
+```{r}
+test <- read.csv("/Users/sudarshan/Desktop/BA/BA Project/BA-Predict.csv")
+train <- read.csv("/Users/sudarshan/Desktop/BA/BA Project/House_Prices.csv")
+```
+
+## Decriptive Analysis
+
+### Info of data set
+
+```{r}
+#sprintf("#Observations in Training Data -> %d",dim(train)[1])
+#sprintf("#Attributes considered in Training Data %d",dim(train)[2])
+
+#sprintf("#Observations available for  Validating Results -> %d",dim(test)[1])
+#sprintf("#Attributes in testing Data %d",dim(test)[2])
+```
+
+### Attribue information of training data
+
+```{r}
+str(train)
+```
+
+### Attribue information of testing data
+
+```{r}
+str(test)
+```
+
+###Summary of the training data
+
+```{r}
+summary(train)
+```
+
+### summary of the test data
+
+```{r}
+summary(test)
+```
+
+### A quick look at the training data
+
+```{r}
+head(train,6)
+```
+
+### A quick look at the testing data
+
+```{r}
+head(test,6)
+```
+
+## Prepararing the data
+
+### Checking for null values in tarining data
+
+```{r}
+apply(is.na(train),2,sum)
+```
+
+```{r}
+ barplot(apply(is.na(train),2,sum), main = "Null Values in Training Data", xlab = "Attributes", ylab = "Count")
+```
+
+### Checking for null values in testing data
+
+```{r}
+apply(is.na(test),2,sum)
+```
+
+```{r}
+ barplot(apply(is.na(train),2,sum), main = "Null Values in Testing Data", xlab = "Attributes", ylab = "Count")
+```
+
+#Here we could find that there were no null values in both \### Data Transformation
+The remaining attributes are categorical, according to the attribute information. To be able use the information these attributes provide in calculations, we are converting this into numbers using factor.
+1.  OverallQual 2.  Full Bath 3.  Half Bath 4.  BedroomAbvGr 5.  TotRmsAbvGrd 6.  Fireplaces
+
+# transformation applied on training data & testing data
+```{r}
+train$OverallQual <- as.factor(train$OverallQual)
+train$FullBath <- as.factor(train$FullBath)
+train$HalfBath <- as.factor(train$HalfBath)
+train$BedroomAbvGr <- as.factor(train$BedroomAbvGr)
+train$TotRmsAbvGrd <- as.factor(train$TotRmsAbvGrd)
+train$Fireplaces <- as.factor(train$Fireplaces)
+
+
+test$OverallQual <- as.factor(test$OverallQual)
+test$FullBath <- as.factor(test$FullBath)
+test$HalfBath <- as.factor(test$HalfBath)
+test$BedroomAbvGr <- as.factor(test$BedroomAbvGr)
+test$TotRmsAbvGrd <- as.factor(test$TotRmsAbvGrd)
+test$Fireplaces <- as.factor(test$Fireplaces)
+```
+
+#We will now examine the data in numerical columns in more depth, together with the box plot that shows the meaning of those numbers. 
+
+```{r}
+for(i in 1:ncol(train)){
+  if(is.numeric(train[,i])){
+    par(mfrow=c(1,2))
+    hist(train[,i],breaks=30,main=names(train)[i],xlab ="Values",ylab = "Frequency" )
+    boxplot(train[,i],main=names(train)[i])
+  }
+}
+```
+
+Here now we can see at the numerical data variables and also how they were related to sales price
+
+```{r}
+salesPriceTrain <- train$SalePrice
+for(i in 1:ncol(train)-1){
+  if(is.numeric(train[,i])){
+    boxplot(train[,i] ~ salesPriceTrain, main=paste(names(train)[i],"V/s SalePrice"),xlab = names(train)[i],ylab = "SalePrice")
+  }
+}
+
+```
+
+### Correlation
+
+now we analyze the correlation b/w them
+
+```{r}
+train_numericColumns =train[sapply(train, is.numeric)]
+cor_matrix <- cor(train_numericColumns)
+cor_df <- reshape2::melt(cor_matrix)
+ggplot(cor_df, aes(Var1, Var2, fill = value)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "white", mid = "grey", high = "red", midpoint = 0, na.value = "black") +
+  labs(title = "Correlation Heatmap", x = "", y = "") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+  plot.title = element_text(size = 18, face = "bold"))
+```
+
+By Using pairs() we can see that the  correlation of one variable with another
+
+```{r}
+pairs(train)
+```
+
+The scatter plots for every pair of variables in a dataset are shown visually in pairs, making it easier to look for patterns and relationships. There are similarities between variables like LotArea, OverallQual, YearRemodAdd, BsmtFinSF1, BedroomAbvGr, TotRmsAbvGrd, Fireplaces, and GarageArea when SalePrice is used as the response variable.
+
+<strong>Determine the corelation matrix</strong>
+
+```{r}
+print(cor_matrix)
+```
+
+<strong>Making a Heatmap of correlation</strong>
+
+```{r}
+corrplot(cor_matrix, method = "color", type = "upper", tl.col = "purple",
+tl.srt = 45, tl.cex = 0.8, tl.offset = 1, 
+addCoef.col = "purple", number.cex = 0.8, number.digits = 2,
+diag = FALSE, outline = TRUE)
+```
+
+## Linear Regression
+
+now we will apply the linear regression model to find the variable's importance.
+
+```{R}
+RegressionModel <- lm(SalePrice ~. , data = train)
+summary(RegressionModel)
+```
+
+```{R}
+RegressionModel <- lm(SalePrice ~ LotArea + OverallQual + YearRemodAdd + BsmtFinSF1 + BedroomAbvGr +  TotRmsAbvGrd + Fireplaces + GarageArea, data = train)
+summary(RegressionModel)
+```
+
+Using ANOVA analysis
+
+```{R}
+RegressionModel2 <- aov(SalePrice ~. , data = train)
+anova(RegressionModel2)
+```
+
+P-values in the linear regression model and ANOVA analysis indicate that 1.LotArea, 2.OverallQual, 3.YearRemodAdd, 4.BsmtFinSF1, 5.BedroomAbvGr, 6.TotRmsAbvGrd, 7.Fireplaces, and 8.GarageArea are the characteristics that affect the target variable. \### Predictive Analysis Analyze and explain the data.
+
+```{R}
+set.seed(5)
+Train.Model <- sample(row.names(train))
+Test.Model <- sample(row.names(test)) 
+```
+
+we found that the Full Bath variable is no longer significantly affects the target variable (SalesPrice) after the linear regression model with chosen features is performed. Thus, we choose to repeat the linear model with the remaining characteristics (1.LotArea,2.OverallQual,3.YearRemodAdd, 4.BsmtFinSF1,5.BedroomAbvGr,6.TotRmsAbvGrd,7.Fireplaces,8.GarageArea) and maintain them.
+
+```{R}
+RegreesionModelPA <- lm(SalePrice ~ LotArea + OverallQual + YearRemodAdd + BsmtFinSF1 + BedroomAbvGr +  TotRmsAbvGrd + Fireplaces + GarageArea, data.frame(train))
+summary(RegreesionModelPA)
+
+```
+
+```{R}
+RegreesionModelPA_1 <- predict(RegreesionModelPA, data.frame(test))
+RegreesionModelPA_1
+```
+
+```{R}
+RegressionM_Prediction <- RMSE(RegreesionModelPA_1, test$SalePrice)
+RegressionM_Prediction
+
+```
+
+```{R}
+plot(RegreesionModelPA$fitted.values, RegreesionModelPA$residuals, xlab = "Fitted Values", ylab = "Residuals", main= "Scatter Plot")
+```
+
+```{R}
+qqnorm(RegreesionModelPA$residuals, col= "red")
+qqline(RegreesionModelPA$residuals)
+```
+
+## Decision Tree
+
+```{R}
+DecisionTree <- rpart(SalePrice ~., data = train, method = 'anova', control = rpart.control(minsplit = 60))
+
+DecisionTree1 <- rpart(SalePrice ~ OverallQual + GarageArea + YearBuilt + BsmtFinSF1 + YearRemodAdd , data = train, method = 'anova', control = rpart.control(minsplit = 60))
+
+Dec_Tree.model <- rpart(SalePrice~.,data=train,method="anova")
+fancyRpartPlot(DecisionTree1)
+```
+
+```{R}
+DecisiontreePredicted_value <- predict(DecisionTree1, data.frame(test))
+DecisiontreePredicted_value
+```
+
+To predict the SalesPrice, the method constructs a decision tree model using selected attributes from the HP_train data set. The decision tree is graphically represented, and the model is summarised.  Finally, the Predicted_value_2 variable contains the estimated SalePrice values for the HP_test data set.
+
+#Calculating Root mean sqaure error & Adjusted R-squared value.
+
+```{R}
+Observations <- nrow(train) 
+Predictors <- length(coefficients(DecisionTree1)) - 1 
+
+#root square value
+SumError <- sum((DecisiontreePredicted_value - train$SalePrice)^2)
+SquareTotal <- sum((mean(train$SalePrice) - train$SalePrice)^2)
+R2 <- 1 - (SumError / SquareTotal)
+round(R2,3)
+```
+
+```{R}
+AdjustedR2 <- 1 - (SumError / (Observations - Predictors - 1)) / (SquareTotal / (Observations - 1))
+round(AdjustedR2, 3)
+
+```
+
+Root Mean Suared Error
+
+```{R}
+Rootmean_Prediction <- RMSE(DecisiontreePredicted_value, test$SalePrice)
+Rootmean_Prediction 
+```
+
+```{R}
+R2V <- c(0.8037, -0.633)
+AdjustedRS2V <- c(0.802,-0.631)
+Root2V <- c(29381.9, 37429.64)
+
+Model <- c("Linear Regression", "Decision Tree")
+Model_comparision <- data.frame(Model,R2V ,AdjustedRS2V,Root2V)
+pandoc.table(Model_comparision,style="grid", split.tables = Inf)
+```
+
+We tested two different models, decision tree and linear regression, to see which one would work optimum with the data set in question.  We used key metrics in our analysis, such as the adjusted R-squared value, R-squared value, and root-mean value. A favored model has a high adjusted R-squared value and a low coefficient value. Our investigation showed that the decision tree model had a larger root-mean and a totally negative adjusted R-squared value when compared to the linear regression model. We may conclude form this that the decision tree model does not match this dataset well.We may conclude that the decision tree model does not match this data set well as a result and Presumptions are made. 
+
+## Logistic Regression
+
+```{R}
+test <-read.csv("/Users/sudarshan/Desktop/BA/BA Project/BA-Predict.csv") 
+train1 <-read.csv("/Users/sudarshan/Desktop/BA/BA Project/House_Prices.csv")
+train$OverallQual <- as.factor(ifelse(train1$OverallQual <=7, 0, 1))
+levels(train$OverallQual)
+```
+
+```{R}
+test$OverallQual <- as.factor(ifelse(test$OverallQual <=7, 0, 1))
+levels(test$OverallQual)
+```
+
+```{R}
+Logisticregression <- glm(OverallQual ~. , data = train, family = 'binomial')
+summary(Logisticregression)
+```
+
+#### Confusion matrix
+
+```{R}
+Confusionmatrix <- glm(OverallQual ~ LotArea + BsmtFinSF1 + BedroomAbvGr + SalePrice, data = train, family = 'binomial')
+summary(Confusionmatrix)
+```
+
+```{R}
+# Make predictions without errors
+test$BedroomAbvGr <- as.factor(test$BedroomAbvGr)
+Confusionmatrix_predictive <- predict(Confusionmatrix, newdata = test[ -2 ], type = "response")
+
+cutoff <- 0.5
+CMPrediction <- ifelse(Confusionmatrix_predictive > cutoff, 1, 0)
+class_prediction <- as.factor(CMPrediction)
+test$predicted<-class_prediction
+confusion_matrix <- confusionMatrix(test$predicted, test$OverallQual, positive = "1")
+print(confusion_matrix)
+```
